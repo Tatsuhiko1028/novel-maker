@@ -136,6 +136,8 @@ const faceCache = new Map();
 function loadImage(url) {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    // 別サイト（Supabase）の画像をキャンバスで切り抜くため、CORS で読み込む
+    if (!url.startsWith('blob:') && !url.startsWith('data:')) img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = reject;
     img.src = url;
@@ -158,6 +160,7 @@ export async function cropFace(url, f) {
     return c.toDataURL('image/webp', 0.9);
   })();
   faceCache.set(key, p);
+  p.catch(() => faceCache.delete(key));
   return p;
 }
 
@@ -172,7 +175,7 @@ export function resolveFaceExpr(project, st, cmd) {
 }
 
 export async function faceUrl(store, ch, ex) {
-  if (!ex) return '';
+  if (!ex || ch.face?.mode === 'none') return '';
   if (ex.faceAsset) return store.assetUrl(ex.faceAsset);
   if (ch.face?.mode === 'crop' && ex.asset) return cropFace(await store.assetUrl(ex.asset), ch.face);
   return '';

@@ -5,7 +5,7 @@ import {
   commandMeta, newCommand, newChoiceOption, newScene, newCharacter, describeCommand, uid, collectAssetRefs, collectCredits,
 } from './model.js';
 import { store, isCloud, prepareImage, prepareAudio, fmtBytes, exportProject } from './store.js';
-import { buildStage, renderStatic, computeState, esc, cropFace } from './engine.js';
+import { buildStage, renderStatic, computeState, esc, faceUrl } from './engine.js';
 import { mountPlayer } from './play.js';
 import { MAX_BG_SIDE, MAX_CHAR_SIDE } from './config.js';
 import { openDialog, toast, confirmDialog, promptDialog, shareUrl, downloadBlob } from './ui.js';
@@ -358,9 +358,10 @@ export async function mountEditor(el, gameId, { onExit }) {
     const g = cv.getContext('2d');
     g.clearRect(0, 0, cv.width, cv.height);
     const ex = c.expressions[0];
-    if (!ex?.asset) { g.fillStyle = '#555'; g.font = '11px sans-serif'; g.fillText('画像なし', 24, 52); return; }
+    if (!ex?.asset && !ex?.faceAsset) { g.fillStyle = '#555'; g.font = '11px sans-serif'; g.fillText('画像なし', 24, 52); return; }
     try {
-      const url = await cropFace(await store.assetUrl(ex.asset), c.face);
+      const url = await faceUrl(store, c, ex);
+      if (!url) return;
       const img = new Image();
       img.onload = () => { g.clearRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height); };
       img.src = url;
