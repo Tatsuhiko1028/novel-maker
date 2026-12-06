@@ -249,6 +249,9 @@ export class Player {
     this.menu = null;
     this.bgmEl = new Audio();
     this.bgmEl.loop = true;
+    // 鳴っている効果音。step はプレイヤーの操作待ち（文章・選択肢・待ち）の回数
+    this.seEls = new Set();
+    this.step = 0;
     this.clickResolver = null;
     this.typing = null;
     this.root = root;
@@ -269,6 +272,7 @@ export class Player {
   destroy() {
     this.alive = false;
     this.bgmEl.pause();
+    this.stopSe(() => true, 0);
     window.removeEventListener('keydown', this.keyHandler);
     this.root.removeEventListener('click', this.clickHandler);
     this.clickResolver?.();
@@ -290,6 +294,7 @@ export class Player {
 
   goto(sceneId) {
     if (!this.sceneById(sceneId)) return false;
+    this.stopOldSe();
     this.st.scene = sceneId;
     this.st.index = 0;
     return true;
@@ -336,7 +341,7 @@ export class Player {
       case 'bgm': this.st.bgm = cmd.bgm; return this.playBgm(cmd.bgm, cmd.volume);
       case 'se': return this.playSe(cmd.se, cmd.volume);
       case 'effect': return this.effect(cmd.kind);
-      case 'wait': return Promise.race([sleep(cmd.ms || 0), this.waitClick()]).then(() => (this.clickResolver = null));
+      case 'wait': this.step++; return Promise.race([sleep(cmd.ms || 0), this.waitClick()]).then(() => (this.clickResolver = null));
       case 'setvar':
         if (cmd.var) this.st.vars[cmd.var] = applyOp(this.st.vars[cmd.var], cmd.op, cmd.value);
         return;
@@ -353,6 +358,7 @@ export class Player {
   }
 
   async say(cmd) {
+    this.step++;
     const ui = this.ui;
     const face = await faceElement(this.project, this.store, this.st, cmd);
     setSpeaker(ui, this.project, cmd, face);
@@ -427,6 +433,7 @@ export class Player {
   }
 
   async changeBg(cmd) {
+    this.stopOldSe();
     this.st.bg = cmd.bg;
     const s = await bgStyle(this.project, this.store, cmd.bg);
     const { bgA, bgB, fx } = this.ui;
@@ -492,10 +499,33 @@ export class Player {
   async playSe(id, volume = 0.9) {
     const item = this.project.se.find((b) => b.id === id);
     if (!item) return;
-    const a = new Audio(await this.store.assetUrl(item.asset));
+    const url = await this.store.assetUrl(item.asset);
+    if (!this.alive) return;
+    const a = new Audio(url);
+    a.step = this.step;
     a.volume = Math.max(0, Math.min(1, Number(volume) || 0.9)) * (this.opts.volume ?? 1);
-    a.play().catch(() => {});
+    this.seEls.add(a);
+    a.onended = () => this.seEls.delete(a);
+    a.play().catch(() => this.seEls.delete(a));
   }
+
+  // 効果音を止める（fade 秒かけて小さくしてから止める）
+  stopSe(test = () => true, fade = 0.4) {
+    for (const a of this.seEls) {
+      if (!test(a)) continue;
+      this.seEls.delete(a);
+      if (!fade) { a.pause(); continue; }
+      const v0 = a.volume, t0 = performance.now();
+      const timer = setInterval(() => {
+        const k = 1 - (performance.now() - t0) / (fade * 1000);
+        if (k <= 0) { clearInterval(timer); a.pause(); return; }
+        a.volume = v0 * k;
+      }, 30);
+    }
+  }
+
+  // シーン移動・背景の切り替え・終了のとき、前の文章より前から鳴っている効果音を止める
+  stopOldSe() { this.stopSe((a) => a.step < this.step); }
 
   // 選択肢を選んだときの決定音
   playChoiceSe(cmd) {
@@ -504,6 +534,7 @@ export class Player {
   }
 
   choose(cmd) {
+    this.step++;
     const ui = this.ui;
     ui.next.hidden = true;
     if (cmd.prompt) {
@@ -529,6 +560,7 @@ export class Player {
   }
 
   async finish(label) {
+    this.stopOldSe();
     this.ui.msg.hidden = true;
     this.ui.name.hidden = true;
     this.showOverlay(`<div class="st-end-title">${esc(label)}</div>`, [{ label: 'タイトルへ', act: () => this.opts.onEnd?.() }]);
