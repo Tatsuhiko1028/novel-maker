@@ -26,13 +26,11 @@ export async function mountHome(el, { go }) {
       <section class="panel">
         <div class="panel-title">ログイン</div>
         <div class="pad">
-          <p class="note">作品を作成するにはログインします。メールアドレスを入れると、ログイン用のコードがメールで届きます。はじめての人も同じ手順で登録されます。作品を遊ぶだけならログインは不要です。</p>
           <form class="login" data-step="email">
             <div class="form">
               <label class="f"><span>メールアドレス</span><input type="email" name="email" required autocomplete="email"></label>
-              <label class="f code-row" hidden><span>コード</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" placeholder="メールに届いた数字"></label>
+              <label class="f code-row" hidden><span>コード</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8"></label>
             </div>
-            <p class="note code-row" hidden>「Novel Maker ログインコード」という件名のメールが届きます。見つからないときは迷惑メールのフォルダも確認してください。コードは1時間有効です。</p>
             <div class="dlg-foot">
               <button type="button" class="tb" data-resend hidden>コードを再送</button>
               <button type="submit" class="tb primary">コードを送信</button>
@@ -48,7 +46,6 @@ export async function mountHome(el, { go }) {
           <button class="tb" data-act="sample">構成サンプルを作成</button>
           <button class="tb primary" data-act="new">新規作成</button>
         </div>
-        ${!isCloud ? '<div class="banner">ブラウザ内保存モード：作品はこのブラウザにのみ保存されます。ブラウザのデータを削除すると作品も消えるため、定期的に作品ファイルを書き出してください。</div>' : ''}
         <div class="leftovers"></div>
         <table class="grid works mine"><tbody><tr><td class="dim">読み込み中</td></tr></tbody></table>
       </section>`}
@@ -83,7 +80,7 @@ export async function mountHome(el, { go }) {
     table.innerHTML = `
       <thead><tr><th class="w-thumb"></th><th class="w-main">タイトル</th>${mine ? '<th class="w-status">状態</th>' : ''}<th class="w-date">更新日時</th><th class="w-actions"></th></tr></thead>
       <tbody>${items.map((g) => rowHtml(g, mine)).join('') ||
-        `<tr><td colspan="5" class="dim empty">${mine ? '作品がありません。「新規作成」から始めてください。' : '公開作品はありません。'}</td></tr>`}</tbody>`;
+        `<tr><td colspan="5" class="dim empty">${mine ? '作品がありません' : '公開作品はありません'}</td></tr>`}</tbody>`;
     table.querySelectorAll('img[data-ref]').forEach(async (img) => {
       if (!img.dataset.ref) return;
       img.src = await store.assetUrl(img.dataset.ref);
@@ -101,7 +98,7 @@ export async function mountHome(el, { go }) {
       const left = await listLocalLeftovers();
       const box = root.querySelector('.leftovers');
       if (box && left.length) {
-        box.innerHTML = `<div class="banner">このブラウザに、クラウドへ移していない作品が ${left.length} 件あります。
+        box.innerHTML = `<div class="banner">ブラウザ内の作品 ${left.length} 件
           ${left.map((g) => `<button class="tb small" data-move="${esc(g.id)}">「${esc(g.title)}」をクラウドへ移動</button>`).join('')}</div>`;
       }
     }
@@ -170,7 +167,7 @@ export async function mountHome(el, { go }) {
         resend.hidden = false;
         submit.textContent = 'ログイン';
         login.code.focus();
-        toast('コードを送りました。メールを確認してください');
+        toast('コードを送信しました');
       } catch (err) { toast(err.message, 'error'); }
       busy(false);
     };

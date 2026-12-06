@@ -5,7 +5,6 @@ import { newProject, newScene, newCharacter, uid } from './model.js';
 
 export async function createSampleProject(store) {
   const p = newProject('構成サンプル');
-  p.description = '選択肢と変数でエンディングが分岐する構成のサンプルです。画像と音は入っていません。キャラ・背景・サウンドの各タブで素材を追加し、各行に設定してください。';
 
   const black = { id: uid('b_'), name: '黒', asset: '', color: '#000000' };
   const room = { id: uid('b_'), name: '教室（仮）', asset: '', color: '#3b3f46' };

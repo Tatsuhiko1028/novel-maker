@@ -314,7 +314,7 @@ export class Player {
       if (!cmd) { await this.finish('END'); return; }
       this.st.index++;
       const blocking = ['text', 'choice', 'wait', 'end', 'bg', 'effect'].includes(cmd.type);
-      if (!blocking && ++guard > 2000) { this.error('シーン移動がループしています。シーン移動と条件分岐の行き先を確認してください。'); return; }
+      if (!blocking && ++guard > 2000) { this.error('シーン移動がループしています'); return; }
       if (blocking) guard = 0;
       try {
         await this.exec(cmd);

@@ -83,7 +83,7 @@ export async function mountEditor(el, gameId, { onExit }) {
         </div>
         <form class="ed-quick">
           <select class="ed-quick-speaker" aria-label="話者"></select>
-          <textarea class="ed-quick-text" rows="2" placeholder="文章を入力して Enter で追加（Shift+Enter で改行）"></textarea>
+          <textarea class="ed-quick-text" rows="2" placeholder="文章"></textarea>
           <button class="tb primary">追加</button>
         </form>
       </main>
@@ -231,7 +231,6 @@ export async function mountEditor(el, gameId, { onExit }) {
         <label class="f"><span>立ち絵の倍率</span><input type="range" min="0.5" max="1.5" step="0.05" data-cfield="scale" value="${c.scale || 1}"><output>${Math.round((c.scale || 1) * 100)}%</output></label>
       </div>
       <div class="sec-head">立ち絵・表情差分<label class="tb small">ファイルを追加<input type="file" accept="image/*" multiple data-upload="expr" hidden></label></div>
-      <p class="note">背景が透明なPNGを推奨します。複数選択すると、ファイル名が表情名になります。</p>
       <div class="assets">${c.expressions.map((e) => `
         <div class="asset" data-expr="${e.id}">
           <div class="asset-img tall"><img data-ref="${esc(e.asset)}" alt=""></div>
@@ -259,8 +258,7 @@ export async function mountEditor(el, gameId, { onExit }) {
             <label class="f"><span>縦位置</span><input type="range" min="0" max="1" step="0.01" data-facefield="y" value="${face.y}"></label>
             <label class="f"><span>範囲</span><input type="range" min="0.1" max="1" step="0.01" data-facefield="size" value="${face.size}"></label>
           </div>
-        </div>
-        <p class="note">メッセージウィンドウの左に出る顔です。表情ごとに別の画像を使う場合は、各表情の「顔画像を個別に設定」から指定してください。</p>` : ''}
+        </div>` : ''}
       </div>
       <div class="sec-foot"><button class="tb small danger" data-act="char-del">このキャラクターを削除</button></div>` : ''}`;
   }
@@ -268,7 +266,6 @@ export async function mountEditor(el, gameId, { onExit }) {
   function leftBgs() {
     return `
       <div class="sec-head">背景<span class="btns"><button class="tb small" data-act="bg-color">単色を追加</button><label class="tb small">ファイルを追加<input type="file" accept="image/*" multiple data-upload="bg" hidden></label></span></div>
-      <p class="note">16:9 の画像が画面に合います。大きい画像は自動で縮小されます。</p>
       <div class="assets">${P.backgrounds.map((b) => `
         <div class="asset" data-res="backgrounds" data-id="${b.id}">
           <div class="asset-img">${b.asset ? `<img data-ref="${esc(b.asset)}" alt="">` : `<div class="solid" style="background:${esc(b.color || '#000')}"></div>`}</div>
@@ -281,8 +278,7 @@ export async function mountEditor(el, gameId, { onExit }) {
       <div class="sec-head">素材を探す</div>
       <ul class="links">
         <li><a href="https://min-chi.material.jp/" target="_blank" rel="noopener">みんちりえ</a><span class="dim">背景素材</span></li>
-      </ul>
-      <p class="note">素材は、各サイトの規約を確認してダウンロードし、「ファイルを追加」で取り込んでください。</p>`;
+      </ul>`;
   }
 
   function leftSounds() {
@@ -298,14 +294,12 @@ export async function mountEditor(el, gameId, { onExit }) {
       </table>`;
     return list('bgm', 'BGM・環境音') + list('se', '効果音') + `
       <div class="sec-head">素材を探す（効果音ラボ）</div>
-      <ul class="links">${SE_LINKS.map(([l, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${l}</a></li>`).join('')}</ul>
-      <p class="note">BGM・環境音はループ再生されます。音は各ページからダウンロードして「ファイルを追加」で取り込んでください。効果音ラボにBGMはありません。<br>対応形式：mp3 / ogg / m4a / wav（1ファイル10MBまで）</p>`;
+      <ul class="links">${SE_LINKS.map(([l, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${l}</a></li>`).join('')}</ul>`;
   }
 
   function leftVars() {
     return `
       <div class="sec-head">変数<button class="tb small" data-act="var-add">新規</button></div>
-      <p class="note">数値を記録します。選択肢で増減し、条件分岐で判定します（例：好感度、鍵の所持 0/1）。</p>
       <table class="grid">
         <thead><tr><th>名前</th><th class="num">初期値</th><th class="w-del"></th></tr></thead>
         <tbody>${P.variables.map((v) => `
@@ -329,12 +323,10 @@ export async function mountEditor(el, gameId, { onExit }) {
           </select></label>
         <div class="f"><span>選択肢の決定音</span><div class="inline"><select data-pfield="choiceSe">${choiceSeOpts(P.settings.choiceSe)}</select><button class="tb small" data-act="choice-se-test">試聴</button></div></div>
       </div>
-      <p class="note">選択肢を選んだときに鳴る音です。効果音タブで追加した音から選びます。選択肢の行ごとに変えることもできます。</p>
       <div class="sec-head">タイトル画像<label class="tb small">選択<input type="file" accept="image/*" data-upload="cover" hidden></label></div>
-      ${P.cover ? `<div class="asset"><div class="asset-img"><img data-ref="${esc(P.cover)}" alt=""></div><div class="asset-meta"><div class="asset-tools"><button class="lnk danger" data-act="cover-del">解除</button></div></div></div>` : '<p class="note">未設定（タイトル画面は黒背景になります）</p>'}
+      ${P.cover ? `<div class="asset"><div class="asset-img"><img data-ref="${esc(P.cover)}" alt=""></div><div class="asset-meta"><div class="asset-tools"><button class="lnk danger" data-act="cover-del">解除</button></div></div></div>` : '<p class="note">未設定</p>'}
       <div class="sec-head">クレジット</div>
       <div class="form"><label class="f"><span>素材の出典</span><textarea data-pfield="credits" rows="4" maxlength="2000" placeholder="例：効果音ラボ&#10;みんちりえ（https://min-chi.material.jp/）">${esc(P.credits || '')}</textarea></label></div>
-      <p class="note">1行に1件書きます。タイトル画面の「クレジット」に表示されます。使った素材サイトの規約で表記が求められている場合は、ここに書いてください。</p>
       <div class="sec-head">データ</div>
       <dl class="kv"><dt>素材容量</dt><dd class="usage">計算中</dd></dl>
       <div class="sec-foot">
@@ -388,7 +380,7 @@ export async function mountEditor(el, gameId, { onExit }) {
         <span class="desc">${esc(describeCommand(c, P))}</span>
         <span class="row-tools"><button data-act="row-dup">複製</button><button data-act="row-del">削除</button></span>
       </li>`;
-    }).join('') || `<li class="ed-empty">コマンドがありません。下の入力欄に文章を入力するか、上のツールバーからコマンドを追加してください。ステージの左・中央・右をクリックするとキャラクターを配置できます。</li>`;
+    }).join('') || `<li class="ed-empty">コマンドがありません</li>`;
     list.querySelector('.ed-row.on')?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -435,7 +427,7 @@ export async function mountEditor(el, gameId, { onExit }) {
   }
   const sceneOpts = (cur, empty) => opt(P.scenes, cur, { empty }) + '<option value="__new">新しいシーンを作成…</option>';
   const posSeg = (cur) => `<div class="seg">${POSITIONS.map((p) => `<button type="button" data-set-pos="${p.id}" class="${p.id === cur ? 'on' : ''}">${p.label}</button>`).join('')}</div>`;
-  const noVarsNote = () => P.variables.length ? '' : `<p class="note">変数がありません。<button class="lnk" data-act="goto-vars">変数タブで作成</button></p>`;
+  const noVarsNote = () => P.variables.length ? '' : `<p class="note">変数がありません <button class="lnk" data-act="goto-vars">変数タブで作成</button></p>`;
   const row = (label, control) => `<label class="f"><span>${label}</span>${control}</label>`;
 
   function renderInspector() {
@@ -444,7 +436,6 @@ export async function mountEditor(el, gameId, { onExit }) {
     if (!c) {
       box.innerHTML = `<div class="panel-title">プロパティ</div>
         <div class="pad">
-          <p class="note">一覧の行を選択すると、ここで設定を編集できます。</p>
           <div class="sec-head">操作</div>
           <dl class="kv keys">
             <dt>Enter</dt><dd>文章を追加（入力欄）</dd>
@@ -470,7 +461,7 @@ export async function mountEditor(el, gameId, { onExit }) {
               <option value="auto" ${(c.face || 'auto') === 'auto' ? 'selected' : ''}>自動（表示中の表情）</option>
               ${(ch?.expressions || []).map((e) => `<option value="${e.id}" ${e.id === c.face ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}
               <option value="none" ${c.face === 'none' ? 'selected' : ''}>表示しない</option>
-            </select>`) : row('名前欄', `<input data-field="name" value="${esc(c.name)}" maxlength="30" placeholder="空欄で名前欄なし">`)) +
+            </select>`) : row('名前欄', `<input data-field="name" value="${esc(c.name)}" maxlength="30">`)) +
           row('本文', `<textarea data-field="body" rows="6">${esc(c.body)}</textarea>`);
         break;
       }
@@ -480,8 +471,7 @@ export async function mountEditor(el, gameId, { onExit }) {
           `<div class="f"><span>表情</span><div class="pick">${ch?.expressions.map((e) => `<button type="button" class="pick-item tall ${e.id === c.expr ? 'on' : ''}" data-set-expr="${e.id}"><img data-ref="${esc(e.asset)}" alt=""><span>${esc(e.name)}</span></button>`).join('') || '<span class="dim">キャラタブで画像を追加してください</span>'}</div></div>` +
           `<div class="f"><span>位置</span>${posSeg(c.pos)}</div>` +
           `<div class="f"><span>向き</span><div class="seg">${[['0', '通常'], ['1', '左右反転']].map(([v, l]) => `<button type="button" data-set-flip="${v}" class="${(c.flip ? '1' : '0') === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>` +
-          row('表示効果', `<select data-field="effect">${opt(CHAR_EFFECTS, c.effect)}</select>`) +
-          '<p class="note">同じ位置に同じキャラクターがいる場合は表情だけが切り替わります。別の位置にいる場合は移動します。</p>';
+          row('表示効果', `<select data-field="effect">${opt(CHAR_EFFECTS, c.effect)}</select>`);
         break;
       }
       case 'hide':
@@ -508,11 +498,10 @@ export async function mountEditor(el, gameId, { onExit }) {
           '<div class="f"><span></span><button class="tb small" data-act="test-effect">プレビュー</button></div>';
         break;
       case 'wait':
-        f = row('時間（秒）', `<input type="number" min="0" max="30" step="0.1" data-field="ms" data-scale="1000" value="${(c.ms || 0) / 1000}">`) +
-          '<p class="note">クリックで待たずに進めます。</p>';
+        f = row('時間（秒）', `<input type="number" min="0" max="30" step="0.1" data-field="ms" data-scale="1000" value="${(c.ms || 0) / 1000}">`);
         break;
       case 'choice':
-        f = row('メッセージ', `<input data-field="prompt" value="${esc(c.prompt)}" maxlength="80" placeholder="省略可">`) +
+        f = row('メッセージ', `<input data-field="prompt" value="${esc(c.prompt)}" maxlength="80">`) +
           `<div class="f"><span>決定音</span><div class="inline"><select data-field="se">${choiceSeOpts(c.se ?? 'inherit', { inherit: true })}</select><button class="tb small" data-act="choice-se-test">試聴</button></div></div>` +
           c.options.map((o, i) => `
             <fieldset class="opt" data-opt="${i}">
@@ -656,7 +645,7 @@ export async function mountEditor(el, gameId, { onExit }) {
     const cur = st.chars[pos];
     const posLabel = POSITIONS.find((p) => p.id === pos).label;
     if (!P.characters.length) {
-      toast('先に「キャラ」タブでキャラクターを作成してください');
+      toast('キャラクターがありません');
       leftTab = 'chars'; renderLeft();
       return;
     }
@@ -681,7 +670,7 @@ export async function mountEditor(el, gameId, { onExit }) {
   function bgPicker() {
     const d = openDialog('背景を変更', P.backgrounds.length ? `
       <div class="pick wide">${P.backgrounds.map((b) => `<button class="pick-item" data-bg="${b.id}">${b.asset ? `<img data-ref="${esc(b.asset)}" alt="">` : `<div class="solid" style="background:${esc(b.color || '#000')}"></div>`}<span>${esc(b.name)}</span></button>`).join('')}</div>` :
-      '<p class="note">背景がありません。左の「背景」タブで追加してください。</p>');
+      '<p class="note">背景がありません</p>');
     hydrate(d.body);
     d.body.addEventListener('click', (e) => {
       const t = e.target.closest('[data-bg]');
@@ -702,11 +691,6 @@ export async function mountEditor(el, gameId, { onExit }) {
     await saveNow();
     if (!isCloud) {
       const d = openDialog('公開・共有', `
-        <p>現在は<b>ブラウザ内保存</b>モードです。作品はこのブラウザにのみ保存されています。</p>
-        <table class="grid plain">
-          <tr><th>ファイルで渡す</th><td>作品ファイル（.novel.json）を書き出して渡します。受け取った人は作品一覧の「ファイルから読み込む」で開けます。</td></tr>
-          <tr><th>URLで公開</th><td>サイト管理者が Supabase を設定するとクラウド保存になり、URLで共有できます（README参照）。</td></tr>
-        </table>
         <div class="dlg-foot"><button class="tb primary" data-act="export">作品ファイルを書き出す</button></div>`);
       d.body.querySelector('[data-act=export]').onclick = doExport;
       return;
@@ -718,12 +702,11 @@ export async function mountEditor(el, gameId, { onExit }) {
         <label class="f"><span>公開範囲</span>
           <select class="vis">
             <option value="private" ${visibility === 'private' ? 'selected' : ''}>非公開</option>
-            <option value="unlisted" ${visibility === 'unlisted' ? 'selected' : ''}>限定公開（URLを知っている人）</option>
-            <option value="public" ${visibility === 'public' ? 'selected' : ''}>公開（作品一覧に掲載）</option>
+            <option value="unlisted" ${visibility === 'unlisted' ? 'selected' : ''}>限定公開</option>
+            <option value="public" ${visibility === 'public' ? 'selected' : ''}>公開</option>
           </select></label>
         <div class="f share-url" ${visibility === 'private' ? 'hidden' : ''}><span>URL</span><div class="inline"><input readonly value="${esc(url)}"><button class="tb" data-act="copy">コピー</button></div></div>
-      </div>
-      <p class="note">公開しても、編集できるのは作成者のみです。</p>`);
+      </div>`);
     const vis = d.body.querySelector('.vis');
     vis.onchange = async () => {
       try {
