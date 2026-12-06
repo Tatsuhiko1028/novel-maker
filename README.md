@@ -39,9 +39,12 @@ http://localhost:8767 を開いて、「構成サンプルを作成」を押す�
    - 手元で試すときは「Redirect URLs」に `http://localhost:8767/` も追加
 4. **Project Settings → API Keys** の「Publishable key」（`sb_publishable_...`）と、プロジェクトの URL（`https://<プロジェクトID>.supabase.co`）を `js/config.js` に貼る
    - secret key（`sb_secret_...`）は絶対に貼らない
-5. **Authentication → Sign In / Providers** で「Confirm email」をオフにする（確認メールを送らずに登録できるようにする。Supabase 標準のメールはプロジェクトのメンバーにしか届かないため）
-6. ページを開き直すと「クラウド保存」モードになります。メールアドレスとパスワードで「新規登録」して作品を作れます
-   - パスワードを忘れた人は自分で再設定できません。管理者が Supabase の Authentication → Users から対応します
+5. ログインはパスワードなしの「メールに届くコード」方式です。メールを誰にでも届けるため、送信元を設定します
+   - Supabase 標準のメール送信はプロジェクトのメンバーにしか届かないので、**Authentication → Emails → SMTP Settings** で自分のメールを送信元にする（Gmail なら Google アカウントで「アプリ パスワード」を作り、Host `smtp.gmail.com`、Port `587`、Username と Sender email に Gmail アドレス、Password にアプリ パスワード）
+   - **Authentication → Emails → Templates** の「Magic link or OTP」と「Confirm sign up」の本文に、コード `{{ .Token }}` を入れる
+   - **Authentication → Sign In / Providers → Email** で「Confirm email」はオフ。コードの桁数（Email OTP Length）は 6〜8 桁に対応
+   - 送れるメールの数には上限があります（**Authentication → Rate Limits**。Gmail 側にも 1 日の送信上限あり）
+6. ページを開き直すと「クラウド保存」モードになります。メールアドレスを入れて届いたコードを入力すると、ログイン（はじめての人は登録）できます
    - ブラウザ内保存で作った作品は、ログイン後に「クラウドへ移す」ボタンで移せます
 
 ## 素材（背景・立ち絵・BGM・効果音）
