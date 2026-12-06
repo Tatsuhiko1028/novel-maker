@@ -70,8 +70,16 @@ async function bgStyle(project, store, bgId) {
   const bg = project.backgrounds.find((b) => b.id === bgId);
   if (!bg) return { image: '', color: '#000' };
   const url = bg.asset ? await store.assetUrl(bg.asset) : '';
-  return { image: url ? `url("${url}")` : '', color: bg.color || '#000' };
+  return { url, image: url ? `url("${url}")` : '', color: bg.color || '#000' };
 }
+// 画像を読み込み終えるまで待つ（フェード中に画像が遅れて出るのを防ぐ。最大 timeout ミリ秒）
+function preload(url, timeout = 5000) {
+  if (!url) return Promise.resolve();
+  const img = new Image();
+  img.src = url;
+  return Promise.race([img.decode().catch(() => {}), sleep(timeout)]);
+}
+
 function applyBg(el, s) {
   el.style.backgroundImage = s.image;
   el.style.backgroundColor = s.color;
@@ -105,6 +113,12 @@ export async function renderStatic(ui, project, store, st, textCmd, isCurrent = 
   }
 }
 
+// 立ち絵の退場演出を始める
+function startLeave(el, effect, pos) {
+  el.classList.remove('enter', 'in', 'swap', 'fx-fade', 'fx-slide', 'fx-jump', 'fx-none', 'from-left', 'from-center', 'from-right');
+  el.classList.add('leave', 'fx-' + effect, 'from-' + pos);
+}
+
 async function charImage(project, store, charId, exprId, flip = false) {
   const ch = project.characters.find((c) => c.id === charId);
   const ex = ch?.expressions.find((e) => e.id === exprId) || ch?.expressions[0];
@@ -122,6 +136,7 @@ async function charImage(project, store, charId, exprId, flip = false) {
     img.src = await store.assetUrl(ex.asset);
     img.alt = ch.name;
     img.draggable = false;
+    await Promise.race([img.decode().catch(() => {}), sleep(5000)]);
     wrap.append(img);
   } else {
     // 立ち絵が未設定のときは枠と名前だけ表示する
@@ -410,7 +425,7 @@ export class Player {
       if (pos === cmd.pos || this.st.chars[pos].char !== cmd.char) continue;
       delete this.st.chars[pos];
       const moving = this.ui.slots[pos]?.querySelector('.st-char');
-      if (moving) { moving.classList.add('leave', 'fx-fade'); setTimeout(() => moving.remove(), 350); }
+      if (moving) { startLeave(moving, 'fade', pos); setTimeout(() => moving.remove(), 400); }
     }
     const prev = this.st.chars[cmd.pos];
     this.st.chars[cmd.pos] = { char: cmd.char, expr: cmd.expr, flip: !!cmd.flip };
@@ -420,13 +435,15 @@ export class Player {
       // 同じキャラ → 表情だけ差し替え
       el.classList.add('swap');
       slot.append(el);
-      requestAnimationFrame(() => el.classList.add('in'));
+      el.offsetWidth; // 再描画させる
+      el.classList.add('in');
       setTimeout(() => old.remove(), 220);
     } else {
       old?.remove();
       el.classList.add('enter', 'fx-' + (cmd.effect || 'fade'), 'from-' + cmd.pos);
       slot.append(el);
-      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+      el.offsetWidth; // 再描画させる
+      el.classList.add('in');
     }
   }
 
@@ -435,7 +452,7 @@ export class Player {
     const el = this.ui.slots[cmd.pos]?.querySelector('.st-char');
     if (!el) return;
     if (cmd.effect === 'none') { el.remove(); return; }
-    el.classList.add('leave', 'fx-' + (cmd.effect || 'fade'), 'from-' + cmd.pos);
+    startLeave(el, cmd.effect || 'fade', cmd.pos);
     setTimeout(() => el.remove(), 400);
   }
 
@@ -443,6 +460,7 @@ export class Player {
     this.stopOldSe();
     this.st.bg = cmd.bg;
     const s = await bgStyle(this.project, this.store, cmd.bg);
+    await preload(s.url);
     const { bgA, bgB, fx } = this.ui;
     const t = cmd.transition || 'fade';
     if (t === 'none') { applyBg(bgA, s); return; }
@@ -451,8 +469,7 @@ export class Player {
       await sleep(500);
       applyBg(bgA, s);
       await sleep(200);
-      fx.className = 'st-fx';
-      await sleep(500);
+      await this.uncover(t);
       return;
     }
     bgB.style.transition = 'none';
@@ -469,6 +486,14 @@ export class Player {
     bgB.style.opacity = 0;
   }
 
+  // 暗転・ホワイトアウトを戻す。色を残したまま薄くし、消え終わってから色を外す
+  async uncover(color) {
+    const fx = this.ui.fx;
+    fx.className = 'st-fx ' + color;
+    await sleep(500);
+    if (fx.className === 'st-fx ' + color) fx.className = 'st-fx';
+  }
+
   async effect(kind) {
     const { root, fx } = this.ui;
     if (kind === 'shake') {
@@ -480,10 +505,10 @@ export class Player {
       await sleep(450);
       fx.className = 'st-fx';
     } else if (kind === 'blackout' || kind === 'whiteout') {
-      fx.className = 'st-fx cover ' + (kind === 'blackout' ? 'black' : 'white');
+      const color = kind === 'blackout' ? 'black' : 'white';
+      fx.className = 'st-fx cover ' + color;
       await sleep(900);
-      fx.className = 'st-fx';
-      await sleep(500);
+      await this.uncover(color);
     } else if (kind === 'sepia') {
       this.st.filter = 'sepia'; root.classList.add('sepia');
     } else if (kind === 'normal') {
