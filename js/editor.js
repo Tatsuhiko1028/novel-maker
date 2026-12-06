@@ -185,7 +185,7 @@ export async function mountEditor(el, gameId, { onExit }) {
             <td class="name">${esc(s.name)}</td>
             <td class="num">${s.commands.length}</td>
             <td class="w-tools row-tools">
-              <button data-act="scene-up" ${i === 0 ? 'disabled' : ''}>上</button><button data-act="scene-down" ${i === P.scenes.length - 1 ? 'disabled' : ''}>下</button><button data-act="scene-rename">名前</button><button data-act="scene-del">削除</button>
+              <button data-act="scene-up" ${i === 0 ? 'disabled' : ''}>上</button><button data-act="scene-down" ${i === P.scenes.length - 1 ? 'disabled' : ''}>下</button><button data-act="scene-rename">名前</button><button data-act="scene-dup">複製</button><button data-act="scene-del">削除</button>
             </td>
           </tr>`).join('')}</tbody>
       </table>
@@ -901,6 +901,18 @@ export async function mountEditor(el, gameId, { onExit }) {
       const s = P.scenes.find((x) => x.id === tr.dataset.scene);
       const name = await promptDialog('シーン名', s.name);
       if (name) mutate(() => (s.name = name));
+      return;
+    }
+    if (act === 'scene-dup') {
+      const i = P.scenes.findIndex((x) => x.id === tr.dataset.scene);
+      const copy = structuredClone(P.scenes[i]);
+      copy.id = uid('s_');
+      copy.name = `${P.scenes[i].name}のコピー`.slice(0, 40);
+      for (const c of copy.commands) {
+        c.id = uid('c_');
+        if (c.type === 'choice') for (const o of c.options) o.id = uid('o_');
+      }
+      mutate(() => { P.scenes.splice(i + 1, 0, copy); sceneId = copy.id; sel = -1; });
       return;
     }
     if (act === 'scene-del') {
