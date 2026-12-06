@@ -15,4 +15,4 @@ export const MAX_BG_SIDE = 1920;
 export const MAX_CHAR_SIDE = 1600;
 
 // 公開サイトの URL（共有用 URL に使う。空なら今開いているページの URL）
-export const PUBLIC_SITE_URL = '';
+export const PUBLIC_SITE_URL = 'https://novel-maker-x3aw.onrender.com/';
