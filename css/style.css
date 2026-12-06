@@ -315,7 +315,8 @@ table.works td, table.works th { padding: 6px 10px; }
 .st-char.leave.fx-slide.from-center { transform: translateY(10%); }
 .st-char.leave.fx-jump { transform: translateY(-6%); }
 
-.st-fx { pointer-events: none; transition: opacity .5s; opacity: 0; }
+/* 暗転・ホワイトアウト・フラッシュはメッセージ枠と名前欄（z-index 3）も覆う。右上のボタン（5）より下 */
+.st-fx { pointer-events: none; transition: opacity .5s; opacity: 0; z-index: 4; }
 .st-fx.cover { opacity: 1; }
 .st-fx.black { background: #000; }
 .st-fx.white { background: #fff; }
