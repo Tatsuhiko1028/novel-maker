@@ -142,6 +142,9 @@ export function newCharacter(name = '新しいキャラ', index = 0) {
     name,
     color: NAME_COLORS[index % NAME_COLORS.length],
     scale: 1,
+    // 立ち絵の位置のずれ（横：画面幅の％、右がプラス／縦：画面の高さの％、下がプラス）
+    offsetX: 0,
+    offsetY: 0,
     // 顔グラフィック：立ち絵から正方形に切り抜く（中心X・中心Y・幅はすべて画像幅に対する割合）
     face: { mode: 'crop', x: 0.5, y: 0.2, size: 0.45 },
     expressions: [],

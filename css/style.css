@@ -290,6 +290,8 @@ table.works td, table.works th { padding: 6px 10px; }
 .st-slot[data-pos=right] { left: 78%; }
 .st-char { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; transition: opacity .35s, transform .4s cubic-bezier(.2, .7, .2, 1), filter .25s; }
 .st-char img { height: calc(95% * var(--scale, 1)); max-width: 100%; object-fit: contain; object-position: bottom; }
+/* キャラごとの位置のずれ（--ox：画面幅の％、--oy：画面の高さの％） */
+.st-char img, .st-char-ph { translate: calc(var(--ox, 0) * 1cqw) calc(var(--oy, 0) * .5625cqw); }
 .st-char.dim { filter: brightness(.55); }
 .st-char-ph {
   width: 42%; height: calc(78% * var(--scale, 1)); border: 1px dashed rgba(255, 255, 255, .45); background: rgba(255, 255, 255, .04);

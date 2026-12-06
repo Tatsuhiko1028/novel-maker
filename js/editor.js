@@ -174,6 +174,14 @@ export async function mountEditor(el, gameId, { onExit }) {
   }
 
 
+  // 立ち絵の位置のずれの表示（例：右 5 / 上 3 / 0）
+  function offsetLabel(v, axis) {
+    v = Number(v) || 0;
+    if (!v) return '0';
+    const dir = axis === 'x' ? (v > 0 ? '右' : '左') : (v > 0 ? '下' : '上');
+    return `${dir} ${Math.abs(v)}`;
+  }
+
   function leftScenes() {
     return `
       <div class="sec-head">シーン一覧<button class="tb small" data-act="scene-add">新規</button></div>
@@ -229,6 +237,8 @@ export async function mountEditor(el, gameId, { onExit }) {
         <label class="f"><span>名前</span><input data-cfield="name" value="${esc(c.name)}" maxlength="30"></label>
         <div class="f"><span>名前の色</span><div class="colors">${NAME_COLORS.map((col) => `<button class="color ${col === c.color ? 'on' : ''}" data-set-color="${col}" style="background:${col}" title="${col}"></button>`).join('')}<input type="color" data-cfield="color" value="${esc(c.color)}"></div></div>
         <label class="f"><span>立ち絵の倍率</span><input type="range" min="0.5" max="1.5" step="0.05" data-cfield="scale" value="${c.scale || 1}"><output>${Math.round((c.scale || 1) * 100)}%</output></label>
+        <label class="f"><span>立ち絵の横位置</span><input type="range" min="-30" max="30" step="1" data-cfield="offsetX" data-fmt="x" value="${c.offsetX || 0}"><output>${offsetLabel(c.offsetX, 'x')}</output></label>
+        <label class="f"><span>立ち絵の縦位置</span><input type="range" min="-30" max="30" step="1" data-cfield="offsetY" data-fmt="y" value="${c.offsetY || 0}"><output>${offsetLabel(c.offsetY, 'y')}</output></label>
       </div>
       <div class="sec-head">立ち絵・表情差分<label class="tb small">ファイルを追加<input type="file" accept="image/*" multiple data-upload="expr" hidden></label></div>
       <div class="assets">${c.expressions.map((e) => `
@@ -1017,7 +1027,7 @@ export async function mountEditor(el, gameId, { onExit }) {
     if (t.dataset.cfield) {
       const c = curChar();
       fieldEdit(t, () => (c[t.dataset.cfield] = t.type === 'range' ? Number(t.value) : t.value));
-      if (t.type === 'range') t.nextElementSibling.textContent = Math.round(Number(t.value) * 100) + '%';
+      if (t.type === 'range') t.nextElementSibling.textContent = t.dataset.fmt ? offsetLabel(Number(t.value), t.dataset.fmt) : Math.round(Number(t.value) * 100) + '%';
       renderQuickSpeakers();
     } else if (t.dataset.facefield) {
       const c = curChar();

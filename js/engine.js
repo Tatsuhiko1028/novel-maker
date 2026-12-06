@@ -112,7 +112,11 @@ async function charImage(project, store, charId, exprId, flip = false) {
   wrap.className = 'st-char';
   wrap.dataset.char = charId;
   if (flip) wrap.classList.add('flip');
-  if (ch) wrap.style.setProperty('--scale', ch.scale || 1);
+  if (ch) {
+    wrap.style.setProperty('--scale', ch.scale || 1);
+    wrap.style.setProperty('--ox', ch.offsetX || 0);
+    wrap.style.setProperty('--oy', ch.offsetY || 0);
+  }
   if (ex?.asset) {
     const img = document.createElement('img');
     img.src = await store.assetUrl(ex.asset);
