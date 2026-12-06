@@ -39,7 +39,9 @@ http://localhost:8767 を開いて、「構成サンプルを作成」を押す�
    - 手元で試すときは「Redirect URLs」に `http://localhost:8767/` も追加
 4. **Project Settings → API Keys** の「Publishable key」（`sb_publishable_...`）と、プロジェクトの URL（`https://<プロジェクトID>.supabase.co`）を `js/config.js` に貼る
    - secret key（`sb_secret_...`）は絶対に貼らない
-5. ページを開き直すと「クラウド保存」モードになります。メールアドレスでログインして作品を作れます
+5. **Authentication → Sign In / Providers** で「Confirm email」をオフにする（確認メールを送らずに登録できるようにする。Supabase 標準のメールはプロジェクトのメンバーにしか届かないため）
+6. ページを開き直すと「クラウド保存」モードになります。メールアドレスとパスワードで「新規登録」して作品を作れます
+   - パスワードを忘れた人は自分で再設定できません。管理者が Supabase の Authentication → Users から対応します
    - ブラウザ内保存で作った作品は、ログイン後に「クラウドへ移す」ボタンで移せます
 
 ## 素材（背景・立ち絵・BGM・効果音）

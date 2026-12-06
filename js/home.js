@@ -3,7 +3,7 @@
 import { store, isCloud, importProject, exportProject, listLocalLeftovers, moveLocalToCloud } from './store.js';
 import { newProject } from './model.js';
 import { esc } from './engine.js';
-import { toast, confirmDialog, downloadBlob, shareUrl } from './ui.js';
+import { toast, confirmDialog, downloadBlob, shareUrl, openDialog } from './ui.js';
 import { createSampleProject } from './sample.js';
 
 const fmtDate = (t) => new Date(t).toLocaleString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -19,15 +19,22 @@ export async function mountHome(el, { go }) {
       <nav class="app-nav"><span class="on">作品</span></nav>
       <div class="spacer"></div>
       <span class="dim">${isCloud ? 'クラウド保存' : 'ブラウザ内保存'}</span>
-      ${isCloud && user ? `<span class="sep"></span><span class="dim">${esc(user.email)}</span><button class="tb" data-act="logout">ログアウト</button>` : ''}
+      ${isCloud && user ? `<span class="sep"></span><span class="dim">${esc(user.email)}</span><button class="tb" data-act="password">パスワード変更</button><button class="tb" data-act="logout">ログアウト</button>` : ''}
     </header>
     <main class="home-main">
       ${needLogin ? `
       <section class="panel">
         <div class="panel-title">ログイン</div>
         <div class="pad">
-          <p class="note">作品を作成するにはメールアドレスでログインします。届いたメールのリンクを開くとログインできます。作品を遊ぶだけならログインは不要です。</p>
-          <form class="inline login"><input type="email" required placeholder="メールアドレス"><button class="tb primary">ログイン用メールを送信</button></form>
+          <p class="note">作品を作成するにはログインします。はじめての人は、メールアドレスとパスワード（6文字以上）を入れて「新規登録」を押してください。作品を遊ぶだけならログインは不要です。</p>
+          <form class="login">
+            <div class="form">
+              <label class="f"><span>メールアドレス</span><input type="email" name="email" required autocomplete="email"></label>
+              <label class="f"><span>パスワード</span><input type="password" name="password" required minlength="6" autocomplete="current-password"></label>
+            </div>
+            <div class="dlg-foot"><button type="submit" class="tb" value="signup">新規登録</button><button type="submit" class="tb primary" value="signin">ログイン</button></div>
+          </form>
+          <p class="note">パスワードを忘れた場合は、サイトの管理者に連絡してください。</p>
         </div>
       </section>` : `
       <section class="panel">
@@ -127,6 +134,11 @@ export async function mountHome(el, { go }) {
       downloadBlob(await exportProject(project), `${project.title || 'novel'}.novel.json`);
     }
     if (act === 'logout') { await store.signOut(); location.reload(); }
+    if (act === 'password') {
+      const pw = await passwordDialog();
+      if (!pw) return;
+      try { await store.setPassword(pw); toast('パスワードを変更しました'); } catch (err) { toast(err.message, 'error'); }
+    }
   });
 
   root.addEventListener('change', async (e) => {
@@ -144,12 +156,44 @@ export async function mountHome(el, { go }) {
 
   root.querySelector('.login')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const input = e.target.querySelector('input');
+    const form = e.target;
+    const email = form.email.value.trim();
+    const password = form.password.value;
+    const signup = e.submitter?.value === 'signup';
+    form.querySelectorAll('button').forEach((b) => (b.disabled = true));
     try {
-      await store.signIn(input.value.trim());
-      e.target.outerHTML = '<p class="note">メールを送信しました。メール内のリンクを開いてください。</p>';
-    } catch (err) { toast('送信できませんでした：' + err.message, 'error'); }
+      if (signup) await store.signUp(email, password);
+      else await store.signIn(email, password);
+      location.reload();
+    } catch (err) {
+      toast(err.message, 'error');
+      form.querySelectorAll('button').forEach((b) => (b.disabled = false));
+    }
   });
 
   refresh();
+}
+
+// 新しいパスワードを2回入力してもらう
+function passwordDialog() {
+  return new Promise((resolve) => {
+    const d = openDialog('パスワード変更', `<form>
+      <div class="form">
+        <label class="f"><span>新しいパスワード</span><input type="password" name="p1" required minlength="6" autocomplete="new-password"></label>
+        <label class="f"><span>もう一度</span><input type="password" name="p2" required minlength="6" autocomplete="new-password"></label>
+      </div>
+      <p class="note">6文字以上。次回からこのメールアドレスとパスワードでログインします。</p>
+      <div class="dlg-foot"><button type="button" class="tb" data-cancel>キャンセル</button><button class="tb primary">変更</button></div></form>`);
+    let v = null;
+    const form = d.body.querySelector('form');
+    form.p1.focus();
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      if (form.p1.value !== form.p2.value) { toast('2つのパスワードが一致しません', 'error'); return; }
+      v = form.p1.value;
+      d.close();
+    };
+    d.body.querySelector('[data-cancel]').onclick = () => d.close();
+    d.onClose(() => resolve(v));
+  });
 }

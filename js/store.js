@@ -107,6 +107,19 @@ const rowToSummary = (r) => ({
   visibility: r.visibility, updatedAt: new Date(r.updated_at).getTime(),
 });
 
+// Supabase のエラーを日本語にする
+function authMessage(e) {
+  const m = e?.message || '';
+  if (/Invalid login credentials/i.test(m)) return 'メールアドレスかパスワードが違います';
+  if (/already registered|already exists/i.test(m)) return 'このメールアドレスはすでに登録されています。ログインしてください';
+  if (/Password should be at least/i.test(m)) return 'パスワードは6文字以上にしてください';
+  if (/valid email|invalid format/i.test(m)) return 'メールアドレスの形式が正しくありません';
+  if (/rate limit|too many/i.test(m)) return '試行回数が多すぎます。しばらく待ってからやり直してください';
+  if (/Signups not allowed/i.test(m)) return '現在、新規登録を受け付けていません';
+  if (/different from the old/i.test(m)) return '今と同じパスワードです';
+  return m || 'エラーが起きました';
+}
+
 const cloudStore = {
   mode: 'cloud',
   async user() {
@@ -114,10 +127,23 @@ const cloudStore = {
     const { data } = await c.auth.getUser();
     return data.user ? { id: data.user.id, email: data.user.email } : null;
   },
-  async signIn(email) {
+  // メールアドレス＋パスワードでログイン
+  async signIn(email, password) {
     const c = await supa();
-    const { error } = await c.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
-    if (error) throw error;
+    const { error } = await c.auth.signInWithPassword({ email, password });
+    if (error) throw new Error(authMessage(error));
+  },
+  // 新規登録（Supabase 側で「Confirm email」をオフにしているので、確認メールなしでそのままログインされる）
+  async signUp(email, password) {
+    const c = await supa();
+    const { data, error } = await c.auth.signUp({ email, password });
+    if (error) throw new Error(authMessage(error));
+    if (!data.session) throw new Error('登録しましたが、ログインできませんでした。管理者に連絡してください。');
+  },
+  async setPassword(password) {
+    const c = await supa();
+    const { error } = await c.auth.updateUser({ password });
+    if (error) throw new Error(authMessage(error));
   },
   async signOut() { const c = await supa(); await c.auth.signOut(); },
   async listMine() {
