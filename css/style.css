@@ -381,13 +381,33 @@ table.works td, table.works th { padding: 6px 10px; }
 .st-end-title { font-size: 5cqw; font-weight: 700; letter-spacing: .14em; text-shadow: 0 0 .5cqw #000, .25cqw .25cqw 0 #000; }
 .st-end-msg { position: static; max-width: 70cqw; padding: 1.6cqw 2.4cqw; font-size: 2cqw; }
 
-.st-menu { inset: .8cqw .8cqw auto auto; display: flex; gap: .4cqw; z-index: 5; opacity: .55; transition: opacity .2s; }
-.stage:hover .st-menu { opacity: 1; }
-.st-menu button {
-  font-size: 1.3cqw; padding: .2cqw 1cqw; color: #fff; cursor: pointer; font-family: inherit;
-  background: rgba(0, 0, 0, .7); border: .12cqw solid rgba(255, 255, 255, .8); border-radius: .3cqw;
+.st-menu { inset: .8cqw .8cqw auto auto; z-index: 7; }
+/* 三本線のボタン（線は span で描く） */
+.st-menu-btn {
+  display: flex; flex-direction: column; justify-content: center; gap: .55cqw; width: 4.4cqw; height: 3.8cqw; padding: 0 1cqw;
+  background: rgba(0, 0, 0, .6); border: .12cqw solid rgba(255, 255, 255, .8); border-radius: .4cqw; cursor: pointer;
+  opacity: .7; transition: opacity .2s, background .2s;
 }
-.st-menu button:hover, .st-menu button.on { background: rgba(255, 255, 255, .25); }
+.st-menu-btn span { display: block; height: .28cqw; background: #fff; border-radius: .2cqw; }
+.stage:hover .st-menu-btn, .st-menu-btn[aria-expanded="true"] { opacity: 1; }
+.st-menu-btn:hover, .st-menu-btn[aria-expanded="true"] { background: rgba(255, 255, 255, .2); }
+.st-menu-btn.on { border-color: #9cd2ff; }
+.st-menu-list { position: absolute; top: calc(100% + .5cqw); right: 0; min-width: 17cqw; padding: .6cqw; display: flex; flex-direction: column; }
+.st-menu-list[hidden] { display: none; }
+.st-menu-list button {
+  display: block; width: 100%; text-align: left; padding: .5cqw 1.4cqw; font-size: 2cqw; line-height: 1.5; color: #fff; cursor: pointer;
+  font-family: inherit; background: transparent; border: .12cqw solid transparent; border-radius: .3cqw;
+  text-shadow: 0 0 .25cqw #000, .12cqw .12cqw 0 #000;
+}
+.st-menu-list button:hover { background: rgba(255, 255, 255, .18); border-color: rgba(255, 255, 255, .5); }
+.st-menu-list button.on { color: #9cd2ff; }
+
+/* 音量 */
+.st-panel.volume { inset: auto; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 52cqw; }
+.st-vol-row { display: grid; grid-template-columns: 10cqw 1fr 5cqw; align-items: center; gap: 1.6cqw; margin: 1cqw 0; }
+.st-vol-row span { color: #9cd2ff; }
+.st-vol-row input { width: 100%; accent-color: #fff; height: 2cqw; }
+.st-vol-row output { text-align: right; }
 
 .st-panel { inset: 8% 10% 8% 10%; z-index: 8; display: flex; flex-direction: column; padding: 1.2cqw 1.6cqw; }
 .st-panel-head { font-size: 2.2cqw; padding-bottom: .8cqw; border-bottom: .12cqw solid rgba(255, 255, 255, .4); }
@@ -421,7 +441,9 @@ table.works td, table.works th { padding: 6px 10px; }
   .st-choices { max-width: 80%; }
   .st-text { font-size: 3.2cqw; line-height: 1.6; }
   .st-item { font-size: 3.2cqw; }
-  .st-menu button { font-size: 2.4cqw; }
+  .st-menu-list button { font-size: 3cqw; }
+  .st-menu-btn { width: 6.4cqw; height: 5.6cqw; gap: .8cqw; }
+  .st-panel.volume { width: 80cqw; }
 }
 
 

@@ -1,6 +1,6 @@
 // プレイ画面：タイトル → ゲーム本編
 
-import { Player, buildStage, esc, windowMenu } from './engine.js';
+import { Player, buildStage, esc, windowMenu, playerVolume, setVolume } from './engine.js';
 import { collectCredits } from './model.js';
 
 const saveKey = (id) => `novel-maker:save:${id}`;
@@ -53,6 +53,7 @@ export function mountPlayer(el, project, store, { fromScene, onExit } = {}) {
       { label: 'ニューゲーム', act: () => begin(null) },
       ...(save ? [{ label: 'コンティニュー', act: () => begin(readSave(project.id)) }] : []),
       ...(credits.length || project.author ? [{ label: 'クレジット', act: () => showCredits(ui, credits) }] : []),
+      { label: '音量', act: () => showVolume(ui.root) },
       ...(onExit ? [{ label: '終了', act: () => onExit() }] : []),
     ];
     const menu = windowMenu(ui.overlay.querySelector('.st-cmdwin'), items, (it) => it.act());
@@ -73,6 +74,28 @@ export function mountPlayer(el, project, store, { fromScene, onExit } = {}) {
     ui.root.append(box);
   }
 
+  // 音量の設定（BGM・効果音）。動かすとすぐ反映し、このブラウザに保存する
+  function showVolume(root) {
+    root.querySelector('.st-panel.volume')?.remove();
+    const box = document.createElement('div');
+    box.className = 'st-panel volume win';
+    const row = (kind, label) => `<label class="st-vol-row"><span>${label}</span>
+      <input type="range" min="0" max="100" step="5" data-vol="${kind}" value="${Math.round(playerVolume[kind] * 100)}"><output>${Math.round(playerVolume[kind] * 100)}</output></label>`;
+    box.innerHTML = `<div class="st-panel-head">音量</div>
+      <div class="st-panel-body">${row('bgm', 'BGM')}${row('se', '効果音')}</div>
+      <div class="st-panel-foot"><button type="button" class="st-item sel">閉じる</button></div>`;
+    box.addEventListener('click', (e) => e.stopPropagation());
+    box.addEventListener('input', (e) => {
+      const kind = e.target.dataset.vol;
+      if (!kind) return;
+      setVolume(kind, Number(e.target.value) / 100);
+      e.target.nextElementSibling.textContent = e.target.value;
+      player?.applyVolume();
+    });
+    box.querySelector('button').onclick = () => box.remove();
+    root.append(box);
+  }
+
   function begin(saved) {
     cleanup();
     player = new Player(stageEl, project, store, { onEnd: title, onScene: sceneIcon });
@@ -89,13 +112,26 @@ export function mountPlayer(el, project, store, { fromScene, onExit } = {}) {
     const menu = document.createElement('div');
     menu.className = 'st-menu';
     menu.innerHTML = `
-      <button data-act="log">ログ</button>
-      <button data-act="auto">オート</button>
-      <button data-act="save">セーブ</button>
-      <button data-act="load">ロード</button>
-      <button data-act="full">全画面</button>
-      <button data-act="title">タイトル</button>`;
+      <button type="button" class="st-menu-btn" data-act="open" aria-label="メニュー" aria-expanded="false"><span></span><span></span><span></span></button>
+      <div class="st-menu-list win" hidden>
+        <button data-act="log">ログ</button>
+        <button data-act="auto">オート</button>
+        <button data-act="save">セーブ</button>
+        <button data-act="load">ロード</button>
+        <button data-act="volume">音量</button>
+        <button data-act="full">全画面</button>
+        <button data-act="title">タイトル</button>
+      </div>`;
     p.ui.root.append(menu);
+    const list = menu.querySelector('.st-menu-list');
+    const openBtn = menu.querySelector('.st-menu-btn');
+    const setOpen = (on) => { list.hidden = !on; openBtn.setAttribute('aria-expanded', String(on)); };
+    // メニューが開いているときに画面の他の場所を押したら、閉じるだけにする（文章は進めない）
+    p.ui.root.addEventListener('click', (e) => {
+      if (!menu.isConnected || list.hidden || menu.contains(e.target)) return;
+      setOpen(false);
+      e.stopImmediatePropagation();
+    }, true);
     const toast = (msg) => {
       const t = document.createElement('div');
       t.className = 'st-toast win';
@@ -109,10 +145,15 @@ export function mountPlayer(el, project, store, { fromScene, onExit } = {}) {
       if (!act) return;
       e.stopPropagation();
       btn.blur();
+      if (act === 'open') { setOpen(list.hidden); return; }
+      setOpen(false);
       if (act === 'log') showLog(p);
+      if (act === 'volume') showVolume(p.ui.root);
       if (act === 'auto') {
         p.auto = !p.auto;
         btn.classList.toggle('on', p.auto);
+        btn.textContent = p.auto ? 'オート（ON）' : 'オート';
+        openBtn.classList.toggle('on', p.auto);
         if (p.auto && !p.typing) p.advance();
       }
       if (act === 'save') toast(writeSave(project.id, p.snapshot()) ? 'セーブしました' : 'セーブできませんでした');

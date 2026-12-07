@@ -5,6 +5,17 @@ import { compare, applyOp, POSITIONS, resolveChoiceSe } from './model.js';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// プレイヤーが決める音量（BGM・効果音、0〜1）。このブラウザに保存し、すべての作品で共通
+const VOLUME_KEY = 'novel-maker:volume';
+export const playerVolume = (() => {
+  try { return { bgm: 1, se: 1, ...JSON.parse(localStorage.getItem(VOLUME_KEY)) }; } catch { return { bgm: 1, se: 1 }; }
+})();
+export function setVolume(kind, v) {
+  playerVolume[kind] = Math.max(0, Math.min(1, Number(v) || 0));
+  try { localStorage.setItem(VOLUME_KEY, JSON.stringify(playerVolume)); } catch { /* 保存できなくても続ける */ }
+}
+const clamp01 = (v, d) => Math.max(0, Math.min(1, Number(v ?? d)));
+
 export function emptyState(project) {
   const vars = {};
   for (const v of project.variables) vars[v.id] = Number(v.initial) || 0;
@@ -326,7 +337,7 @@ export class Player {
     if (saved) {
       this.st = JSON.parse(JSON.stringify(saved));
       await renderStatic(this.ui, this.project, this.store, this.st, null);
-      this.playBgm(this.st.bgm);
+      this.playBgm(this.st.bgm, this.st.bgmVol);
     } else {
       this.st = emptyState(this.project);
     }
@@ -361,7 +372,7 @@ export class Player {
       case 'show': return this.showChar(cmd);
       case 'hide': return this.hideChar(cmd);
       case 'bg': return this.changeBg(cmd);
-      case 'bgm': this.st.bgm = cmd.bgm; return this.playBgm(cmd.bgm, cmd.volume);
+      case 'bgm': this.st.bgm = cmd.bgm; this.st.bgmVol = cmd.volume; return this.playBgm(cmd.bgm, cmd.volume);
       case 'se': return this.playSe(cmd.se, cmd.volume);
       case 'effect': return this.effect(cmd.kind, cmd);
       case 'wait': this.step++; return Promise.race([sleep(cmd.ms || 0), this.waitClick()]).then(() => (this.clickResolver = null));
@@ -538,8 +549,14 @@ export class Player {
       this.bgmEl.src = url;
       this.bgmEl.dataset.id = id;
     }
-    this.bgmEl.volume = Math.max(0, Math.min(1, Number(volume) || 0.6)) * (this.opts.volume ?? 1);
+    this.bgmBase = clamp01(volume, 0.6);
+    this.applyVolume();
     this.bgmEl.play().catch(() => {});
+  }
+
+  // 音量設定を、鳴っている BGM に反映する
+  applyVolume() {
+    this.bgmEl.volume = (this.bgmBase ?? 0.6) * playerVolume.bgm;
   }
 
   async playSe(id, volume = 0.9) {
@@ -549,7 +566,7 @@ export class Player {
     if (!this.alive) return;
     const a = new Audio(url);
     a.step = this.step;
-    a.volume = Math.max(0, Math.min(1, Number(volume) || 0.9)) * (this.opts.volume ?? 1);
+    a.volume = clamp01(volume, 0.9) * playerVolume.se;
     this.seEls.add(a);
     a.onended = () => this.seEls.delete(a);
     a.play().catch(() => this.seEls.delete(a));
