@@ -240,13 +240,13 @@ export function describeCommand(cmd, p) {
     case 'hide':
       return `${pos(cmd.pos)}`;
     case 'bg':
-      return `${name(p.backgrounds, cmd.bg)} / ${BG_TRANSITIONS.find((t) => t.id === cmd.transition)?.label || ''}`;
+      return `${name(p.backgrounds, cmd.bg)} / ${BG_TRANSITIONS.find((t) => t.id === cmd.transition)?.label || ''}${cmd.keepText ? ' / 文章を残す' : ''}`;
     case 'bgm':
       return cmd.bgm ? `${name(p.bgm, cmd.bgm)} / 音量 ${Math.round((cmd.volume ?? 0.6) * 100)}%` : '停止';
     case 'se':
       return `${name(p.se, cmd.se)}`;
     case 'effect':
-      return SCREEN_EFFECTS.find((e) => e.id === cmd.kind)?.label || cmd.kind;
+      return (SCREEN_EFFECTS.find((e) => e.id === cmd.kind)?.label || cmd.kind) + (cmd.keepText && (cmd.kind === 'blackout' || cmd.kind === 'whiteout') ? ' / 文章を残す' : '');
     case 'wait':
       return `${((cmd.ms || 0) / 1000).toFixed(1)} 秒`;
     case 'choice':

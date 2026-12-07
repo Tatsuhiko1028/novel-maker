@@ -363,7 +363,7 @@ export class Player {
       case 'bg': return this.changeBg(cmd);
       case 'bgm': this.st.bgm = cmd.bgm; return this.playBgm(cmd.bgm, cmd.volume);
       case 'se': return this.playSe(cmd.se, cmd.volume);
-      case 'effect': return this.effect(cmd.kind);
+      case 'effect': return this.effect(cmd.kind, cmd);
       case 'wait': this.step++; return Promise.race([sleep(cmd.ms || 0), this.waitClick()]).then(() => (this.clickResolver = null));
       case 'setvar':
         if (cmd.var) this.st.vars[cmd.var] = applyOp(this.st.vars[cmd.var], cmd.op, cmd.value);
@@ -465,17 +465,18 @@ export class Player {
     const { bgA, bgB, fx } = this.ui;
     const t = cmd.transition || 'fade';
     // 背景が変わったら前の文章は消す（次の文章で再び出る）。暗転・ホワイトアウトは画面が覆われてから消す
-    if (t === 'none') { this.hideMessage(); applyBg(bgA, s); return; }
+    const hide = () => { if (!cmd.keepText) this.hideMessage(); };
+    if (t === 'none') { hide(); applyBg(bgA, s); return; }
     if (t === 'black' || t === 'white') {
       fx.className = 'st-fx cover ' + t;
       await sleep(500);
-      this.hideMessage();
+      hide();
       applyBg(bgA, s);
       await sleep(200);
       await this.uncover(t);
       return;
     }
-    this.hideMessage();
+    hide();
     bgB.style.transition = 'none';
     applyBg(bgB, s);
     bgB.style.opacity = 0;
@@ -505,7 +506,7 @@ export class Player {
     if (fx.className === 'st-fx ' + color) fx.className = 'st-fx';
   }
 
-  async effect(kind) {
+  async effect(kind, cmd = {}) {
     const { root, fx } = this.ui;
     if (kind === 'shake') {
       root.classList.remove('shake'); root.offsetWidth; root.classList.add('shake');
@@ -519,7 +520,7 @@ export class Player {
       const color = kind === 'blackout' ? 'black' : 'white';
       fx.className = 'st-fx cover ' + color;
       await sleep(600);
-      this.hideMessage();
+      if (!cmd.keepText) this.hideMessage();
       await sleep(300);
       await this.uncover(color);
     } else if (kind === 'sepia') {

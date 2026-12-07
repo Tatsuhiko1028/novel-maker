@@ -452,6 +452,11 @@ export async function mountEditor(el, gameId, { onExit }) {
   const noVarsNote = () => P.variables.length ? '' : `<p class="note">変数がありません <button class="lnk" data-act="goto-vars">変数タブで作成</button></p>`;
   const row = (label, control) => `<label class="f"><span>${label}</span>${control}</label>`;
 
+  // 背景の切り替え・暗転のとき、表示中の文章を消すか残すか（初期値は消す）
+  function keepTextRow(c) {
+    return `<div class="f"><span>表示中の文章</span><div class="seg">${[['0', '消す'], ['1', '残す']].map(([v, l]) => `<button type="button" data-set-keeptext="${v}" class="${(c.keepText ? '1' : '0') === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
+  }
+
   function renderInspector() {
     const box = $('.ed-right');
     const c = selected();
@@ -503,7 +508,7 @@ export async function mountEditor(el, gameId, { onExit }) {
         f = `<div class="f"><span>背景</span><div class="pick wide">
             <button type="button" class="pick-item ${!c.bg ? 'on' : ''}" data-set-bg=""><div class="solid" style="background:#000"></div><span>なし</span></button>
             ${P.backgrounds.map((b) => `<button type="button" class="pick-item ${b.id === c.bg ? 'on' : ''}" data-set-bg="${b.id}">${b.asset ? `<img data-ref="${esc(b.asset)}" alt="">` : `<div class="solid" style="background:${esc(b.color || '#000')}"></div>`}<span>${esc(b.name)}</span></button>`).join('')}
-          </div></div>` + row('切り替え', `<select data-field="transition">${opt(BG_TRANSITIONS, c.transition)}</select>`);
+          </div></div>` + row('切り替え', `<select data-field="transition">${opt(BG_TRANSITIONS, c.transition)}</select>`) + keepTextRow(c);
         break;
       case 'bgm':
         f = row('曲', `<select data-field="bgm">${opt(P.bgm, c.bgm, { empty: '（停止）' })}</select>`) +
@@ -517,6 +522,7 @@ export async function mountEditor(el, gameId, { onExit }) {
         break;
       case 'effect':
         f = row('種類', `<select data-field="kind">${opt(SCREEN_EFFECTS, c.kind)}</select>`) +
+          (c.kind === 'blackout' || c.kind === 'whiteout' ? keepTextRow(c) : '') +
           '<div class="f"><span></span><button class="tb small" data-act="test-effect">プレビュー</button></div>';
         break;
       case 'wait':
@@ -874,11 +880,12 @@ export async function mountEditor(el, gameId, { onExit }) {
   right.addEventListener('focusout', () => (editingField = null));
   right.addEventListener('click', (e) => {
     const c = selected();
-    const t = e.target.closest('[data-set-pos],[data-set-flip],[data-set-expr],[data-set-bg],[data-act],[data-go-scene]');
+    const t = e.target.closest('[data-set-pos],[data-set-flip],[data-set-keeptext],[data-set-expr],[data-set-bg],[data-act],[data-go-scene]');
     if (!t || !c) return;
     e.preventDefault();
     if (t.dataset.setPos) mutate(() => (c.pos = t.dataset.setPos));
     else if (t.dataset.setFlip !== undefined) mutate(() => (c.flip = t.dataset.setFlip === '1'));
+    else if (t.dataset.setKeeptext !== undefined) mutate(() => { if (t.dataset.setKeeptext === '1') c.keepText = true; else delete c.keepText; });
     else if (t.dataset.setExpr !== undefined) mutate(() => (c.expr = t.dataset.setExpr));
     else if (t.dataset.setBg !== undefined) mutate(() => (c.bg = t.dataset.setBg));
     else if (t.dataset.goScene) openScene(t.dataset.goScene);
