@@ -14,6 +14,18 @@ export function mountPlayer(el, project, store, { fromScene, onExit } = {}) {
   let player = null;
   let titleKeys = null;
 
+  // タブのアイコン：シーンのアイコン → 作品のアイコン → サイトのアイコン の順に使う
+  const iconLink = document.querySelector('link[rel~="icon"]');
+  const siteIcon = iconLink?.href || '';
+  let iconToken = 0;
+  async function setIcon(ref) {
+    if (!iconLink) return;
+    const token = ++iconToken;
+    const url = ref ? await store.assetUrl(ref).catch(() => '') : '';
+    if (token === iconToken) iconLink.href = url || siteIcon;
+  }
+  const sceneIcon = (id) => setIcon(project.scenes.find((s) => s.id === id)?.favicon || project.favicon);
+
   const cleanup = () => {
     player?.destroy();
     player = null;
@@ -23,6 +35,7 @@ export function mountPlayer(el, project, store, { fromScene, onExit } = {}) {
 
   async function title() {
     cleanup();
+    setIcon(project.favicon);
     const ui = buildStage(stageEl);
     const cover = project.cover ? await store.assetUrl(project.cover) : '';
     ui.bgA.style.backgroundImage = cover ? `url("${cover}")` : '';
@@ -62,7 +75,7 @@ export function mountPlayer(el, project, store, { fromScene, onExit } = {}) {
 
   function begin(saved) {
     cleanup();
-    player = new Player(stageEl, project, store, { onEnd: title });
+    player = new Player(stageEl, project, store, { onEnd: title, onScene: sceneIcon });
     addMenu(player);
     if (!saved && fromScene) {
       player.st.scene = fromScene;
@@ -129,5 +142,5 @@ export function mountPlayer(el, project, store, { fromScene, onExit } = {}) {
   }
 
   if (fromScene) begin(null); else title();
-  return cleanup;
+  return () => { cleanup(); iconToken++; if (iconLink) iconLink.href = siteIcon; };
 }

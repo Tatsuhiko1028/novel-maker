@@ -336,6 +336,7 @@ export class Player {
   async run() {
     let guard = 0;
     while (this.alive) {
+      if (this.st.scene !== this.lastScene) { this.lastScene = this.st.scene; this.opts.onScene?.(this.st.scene); }
       const scene = this.sceneById(this.st.scene);
       const cmd = scene?.commands[this.st.index];
       if (!cmd) { await this.finish('END'); return; }

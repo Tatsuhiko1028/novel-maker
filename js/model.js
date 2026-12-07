@@ -197,6 +197,8 @@ export function normalizeProject(p) {
 export function collectAssetRefs(p) {
   const refs = new Set();
   if (p.cover) refs.add(p.cover);
+  if (p.favicon) refs.add(p.favicon);
+  for (const s of p.scenes) if (s.favicon) refs.add(s.favicon);
   for (const c of p.characters) for (const e of c.expressions) { if (e.asset) refs.add(e.asset); if (e.faceAsset) refs.add(e.faceAsset); }
   for (const list of [p.backgrounds, p.bgm, p.se]) for (const r of list) if (r.asset) refs.add(r.asset);
   return [...refs];

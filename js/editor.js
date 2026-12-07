@@ -4,7 +4,7 @@ import {
   COMMAND_TYPES, COMMAND_GROUPS, POSITIONS, BG_TRANSITIONS, CHAR_EFFECTS, SCREEN_EFFECTS, COMPARES, VAR_OPS, NAME_COLORS,
   commandMeta, newCommand, newChoiceOption, newScene, newCharacter, describeCommand, uid, collectAssetRefs, collectCredits,
 } from './model.js';
-import { store, isCloud, prepareImage, prepareAudio, fmtBytes, exportProject } from './store.js';
+import { store, isCloud, prepareImage, prepareAudio, prepareIcon, fmtBytes, exportProject } from './store.js';
 import { buildStage, renderStatic, computeState, esc, faceUrl } from './engine.js';
 import { mountPlayer } from './play.js';
 import { MAX_BG_SIDE, MAX_CHAR_SIDE } from './config.js';
@@ -197,7 +197,16 @@ export async function mountEditor(el, gameId, { onExit }) {
             </td>
           </tr>`).join('')}</tbody>
       </table>
+      <div class="sec-head">タブのアイコン（${esc(scene().name)}）<label class="tb small">選択<input type="file" accept="image/*" data-upload="scene-icon" hidden></label></div>
+      ${iconRow(scene().favicon, 'scene-icon-del', '作品のアイコンを使用')}
       ${sceneLinks()}`;
+  }
+
+  // タブのアイコンの表示（ref: 画像、del: 解除ボタンの動作、empty: 未設定のときの文）
+  function iconRow(ref, del, empty) {
+    return ref
+      ? `<div class="icon-row"><img class="icon-prev" data-ref="${esc(ref)}" alt=""><button class="lnk danger" data-act="${del}">解除</button></div>`
+      : `<p class="note">${empty}</p>`;
   }
 
   // 今のシーンからどこへ行けるか（分岐の見通し）
@@ -335,6 +344,8 @@ export async function mountEditor(el, gameId, { onExit }) {
       </div>
       <div class="sec-head">タイトル画像<label class="tb small">選択<input type="file" accept="image/*" data-upload="cover" hidden></label></div>
       ${P.cover ? `<div class="asset"><div class="asset-img"><img data-ref="${esc(P.cover)}" alt=""></div><div class="asset-meta"><div class="asset-tools"><button class="lnk danger" data-act="cover-del">解除</button></div></div></div>` : '<p class="note">未設定</p>'}
+      <div class="sec-head">タブのアイコン<label class="tb small">選択<input type="file" accept="image/*" data-upload="favicon" hidden></label></div>
+      ${iconRow(P.favicon, 'favicon-del', '未設定')}
       <div class="sec-head">クレジット</div>
       <div class="form"><label class="f"><span>素材の出典</span><textarea data-pfield="credits" rows="4" maxlength="2000" placeholder="例：効果音ラボ&#10;みんちりえ（https://min-chi.material.jp/）">${esc(P.credits || '')}</textarea></label></div>
       <div class="sec-head">データ</div>
@@ -604,6 +615,7 @@ export async function mountEditor(el, gameId, { onExit }) {
     for (const [i, file] of list.entries()) {
       try {
         const blob = kind === 'bgm' || kind === 'se' ? prepareAudio(file)
+          : kind === 'favicon' || kind === 'scene-icon' ? await prepareIcon(file)
           : await prepareImage(file, kind === 'bg' || kind === 'cover' ? MAX_BG_SIDE : kind === 'face' ? 512 : MAX_CHAR_SIDE);
         const { ref, size } = await store.uploadAsset(blob, file.name);
         assetSizes.set(ref, size);
@@ -628,6 +640,10 @@ export async function mountEditor(el, gameId, { onExit }) {
         for (const a of added) P[kind].push({ id: uid(kind + '_'), name: a.name, asset: a.ref, source: '' });
       } else if (kind === 'cover') {
         P.cover = added[0].ref;
+      } else if (kind === 'favicon') {
+        P.favicon = added[0].ref;
+      } else if (kind === 'scene-icon') {
+        scene().favicon = added[0].ref;
       }
     });
     toast(`${added.length} 件追加しました`);
@@ -989,6 +1005,8 @@ export async function mountEditor(el, gameId, { onExit }) {
       return;
     }
     if (act === 'cover-del') { mutate(() => (P.cover = '')); return; }
+    if (act === 'favicon-del') { mutate(() => (P.favicon = '')); return; }
+    if (act === 'scene-icon-del') { mutate(() => { delete scene().favicon; }); return; }
     if (act === 'export') { doExport(); return; }
     if (act === 'delete-game') {
       if (!(await confirmDialog(`作品「${P.title}」を削除しますか？\n素材も削除され、元に戻せません。`, { danger: true, ok: '削除' }))) return;

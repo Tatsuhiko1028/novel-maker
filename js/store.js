@@ -223,6 +223,18 @@ export async function prepareImage(file, maxSide) {
   return checkSize(blob && blob.size < file.size ? blob : file, MAX_IMAGE_BYTES);
 }
 
+// タブのアイコン（favicon）用：中央を正方形に切り抜き、64px の PNG にする
+export async function prepareIcon(file) {
+  if (!file.type.startsWith('image/')) throw new Error('画像ファイルを選んでください');
+  if (file.type === 'image/svg+xml') return checkSize(file, 512 * 1024);
+  const bmp = await createImageBitmap(file).catch(() => { throw new Error('この画像は読み込めません'); });
+  const side = Math.min(bmp.width, bmp.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  canvas.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 64, 64);
+  return new Promise((r) => canvas.toBlob(r, 'image/png'));
+}
+
 export function prepareAudio(file) {
   if (!file.type.startsWith('audio/')) throw new Error('音声ファイル（mp3 / ogg / wav / m4a）を選んでください');
   return checkSize(file, MAX_AUDIO_BYTES);
