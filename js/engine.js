@@ -464,15 +464,18 @@ export class Player {
     await preload(s.url);
     const { bgA, bgB, fx } = this.ui;
     const t = cmd.transition || 'fade';
-    if (t === 'none') { applyBg(bgA, s); return; }
+    // 背景が変わったら前の文章は消す（次の文章で再び出る）。暗転・ホワイトアウトは画面が覆われてから消す
+    if (t === 'none') { this.hideMessage(); applyBg(bgA, s); return; }
     if (t === 'black' || t === 'white') {
       fx.className = 'st-fx cover ' + t;
       await sleep(500);
+      this.hideMessage();
       applyBg(bgA, s);
       await sleep(200);
       await this.uncover(t);
       return;
     }
+    this.hideMessage();
     bgB.style.transition = 'none';
     applyBg(bgB, s);
     bgB.style.opacity = 0;
@@ -485,6 +488,13 @@ export class Player {
     applyBg(bgA, s);
     bgB.style.transition = 'none';
     bgB.style.opacity = 0;
+  }
+
+  // メッセージ枠・名前欄を隠す（次の文章で再び表示される）
+  hideMessage() {
+    this.ui.msg.hidden = true;
+    this.ui.name.hidden = true;
+    this.ui.next.hidden = true;
   }
 
   // 暗転・ホワイトアウトを戻す。色を残したまま薄くし、消え終わってから色を外す
@@ -508,7 +518,9 @@ export class Player {
     } else if (kind === 'blackout' || kind === 'whiteout') {
       const color = kind === 'blackout' ? 'black' : 'white';
       fx.className = 'st-fx cover ' + color;
-      await sleep(900);
+      await sleep(600);
+      this.hideMessage();
+      await sleep(300);
       await this.uncover(color);
     } else if (kind === 'sepia') {
       this.st.filter = 'sepia'; root.classList.add('sepia');
