@@ -5,7 +5,7 @@ import {
   commandMeta, newCommand, newChoiceOption, newScene, newCharacter, describeCommand, uid, collectAssetRefs, collectCredits,
 } from './model.js';
 import { store, isCloud, prepareImage, prepareAudio, prepareIcon, fmtBytes, exportProject } from './store.js';
-import { buildStage, renderStatic, computeState, esc, faceUrl } from './engine.js';
+import { buildStage, renderStatic, computeState, esc, cropFace } from './engine.js';
 import { mountPlayer } from './play.js';
 import { MAX_BG_SIDE, MAX_CHAR_SIDE } from './config.js';
 import { openDialog, toast, confirmDialog, promptDialog, shareUrl, downloadBlob } from './ui.js';
@@ -132,6 +132,7 @@ export async function mountEditor(el, gameId, { onExit }) {
   function restore(json) {
     P = JSON.parse(json);
     if (!P.scenes.find((s) => s.id === sceneId)) sceneId = P.startScene;
+    if (!P.characters.find((c) => c.id === charSel)) charSel = P.characters[0]?.id || '';
     sel = Math.min(sel, scene().commands.length - 1);
     titleInput.value = P.title;
     scheduleSave();
@@ -378,11 +379,11 @@ export async function mountEditor(el, gameId, { onExit }) {
     if (!cv || !c) return;
     const g = cv.getContext('2d');
     g.clearRect(0, 0, cv.width, cv.height);
-    const ex = c.expressions[0];
-    if (!ex?.asset && !ex?.faceAsset) { g.fillStyle = '#555'; g.font = '11px sans-serif'; g.fillText('画像なし', 24, 52); return; }
+    // 切り抜き位置の確認用なので、顔画像を個別に設定していても立ち絵から切り抜いて見せる
+    const ex = c.expressions.find((x) => x.asset);
+    if (!ex) { g.fillStyle = '#555'; g.font = '11px sans-serif'; g.fillText('画像なし', 24, 52); return; }
     try {
-      const url = await faceUrl(store, c, ex);
-      if (!url) return;
+      const url = await cropFace(await store.assetUrl(ex.asset), c.face);
       const img = new Image();
       img.onload = () => { g.clearRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height); };
       img.src = url;
@@ -903,8 +904,20 @@ export async function mountEditor(el, gameId, { onExit }) {
         const root = stageUI.root;
         if (c.kind === 'shake') { root.classList.remove('shake'); root.offsetWidth; root.classList.add('shake'); }
         else if (c.kind === 'flash' || c.kind === 'blackout' || c.kind === 'whiteout') {
-          stageUI.fx.className = 'st-fx ' + (c.kind === 'flash' ? 'flash' : 'cover ' + (c.kind === 'blackout' ? 'black' : 'white'));
-          setTimeout(() => (stageUI.fx.className = 'st-fx'), 800);
+          const fx = stageUI.fx;
+          clearTimeout(fx.timer);
+          if (c.kind === 'flash') {
+            fx.className = 'st-fx flash';
+            fx.timer = setTimeout(() => (fx.className = 'st-fx'), 450);
+          } else {
+            // 本番と同じく、覆ってから色を残したまま薄くする
+            const color = c.kind === 'blackout' ? 'black' : 'white';
+            fx.className = 'st-fx cover ' + color;
+            fx.timer = setTimeout(() => {
+              fx.className = 'st-fx ' + color;
+              fx.timer = setTimeout(() => (fx.className = 'st-fx'), 500);
+            }, 900);
+          }
         }
       }
     }
@@ -951,7 +964,9 @@ export async function mountEditor(el, gameId, { onExit }) {
     if (act === 'scene-del') {
       if (P.scenes.length <= 1) { toast('シーンは1つ以上必要です'); return; }
       const s = P.scenes.find((x) => x.id === tr.dataset.scene);
-      if (!(await confirmDialog(`シーン「${s.name}」（${s.commands.length} 行）を削除しますか？`, { danger: true, ok: '削除' }))) return;
+      const refs = usageCount((x) => (x.type === 'jump' && x.scene === s.id) || (x.type === 'if' && (x.goto === s.id || x.elseGoto === s.id)) ||
+        (x.type === 'choice' && x.options.some((o) => o.goto === s.id)));
+      if (!(await confirmDialog(`シーン「${s.name}」（${s.commands.length} 行）を削除しますか？${refs ? `\n${refs} 行の移動先になっています（該当行は未設定になります）。` : ''}`, { danger: true, ok: '削除' }))) return;
       mutate(() => {
         P.scenes = P.scenes.filter((x) => x.id !== s.id);
         if (P.startScene === s.id) P.startScene = P.scenes[0].id;
@@ -1008,6 +1023,8 @@ export async function mountEditor(el, gameId, { onExit }) {
     }
     if (act === 'var-del') {
       const id = t.closest('[data-var]').dataset.var;
+      const used = usageCount((x) => x.var === id || (x.type === 'choice' && x.options.some((o) => o.var === id)));
+      if (used && !(await confirmDialog(`この変数は ${used} 行で使用されています。削除しますか？`, { danger: true, ok: '削除' }))) return;
       mutate(() => (P.variables = P.variables.filter((x) => x.id !== id)));
       return;
     }

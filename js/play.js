@@ -13,6 +13,21 @@ export function mountPlayer(el, project, store, { fromScene, onExit } = {}) {
   const stageEl = el.querySelector('.play-stage');
   let player = null;
   let titleKeys = null;
+  let closeMenu = null;
+
+  // 小窓（ログ・音量・クレジット）やメニューが開いているときのキー操作：Esc・Enter・Space で閉じる。
+  // 後ろの文章送りやタイトルのメニューには渡さない
+  const panelKeys = (e) => {
+    const panel = [...stageEl.querySelectorAll('.st-panel')].pop();
+    const menuOpen = stageEl.querySelector('.st-menu-list:not([hidden])');
+    if (!panel && !menuOpen) return;
+    e.stopImmediatePropagation();
+    if (e.key === 'Escape' || e.key === 'Enter' || (e.key === ' ' && document.activeElement?.tagName !== 'INPUT')) {
+      e.preventDefault();
+      if (panel) panel.remove(); else closeMenu?.();
+    }
+  };
+  window.addEventListener('keydown', panelKeys);
 
   // タブのアイコン：シーンのアイコン → 作品のアイコン → サイトのアイコン の順に使う
   const iconLink = document.querySelector('link[rel~="icon"]');
@@ -57,11 +72,12 @@ export function mountPlayer(el, project, store, { fromScene, onExit } = {}) {
       ...(onExit ? [{ label: '終了', act: () => onExit() }] : []),
     ];
     const menu = windowMenu(ui.overlay.querySelector('.st-cmdwin'), items, (it) => it.act());
-    titleKeys = (e) => { if (ui.overlay.querySelector('.st-cmdwin')) menu.key(e); };
+    titleKeys = (e) => { if (!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) menu.key(e); };
     window.addEventListener('keydown', titleKeys);
   }
 
   function showCredits(ui, credits) {
+    ui.root.querySelectorAll('.st-panel').forEach((x) => x.remove());
     const box = document.createElement('div');
     box.className = 'st-panel win';
     box.innerHTML = `<div class="st-panel-head">クレジット</div>
@@ -70,13 +86,14 @@ export function mountPlayer(el, project, store, { fromScene, onExit } = {}) {
         ${credits.length ? `<div class="st-credit-row"><span>素材</span>${credits.map(esc).join('<br>')}</div>` : ''}
       </div>
       <div class="st-panel-foot"><button type="button" class="st-item sel">閉じる</button></div>`;
-    box.querySelector('button').onclick = (e) => { e.stopPropagation(); box.remove(); };
+    box.addEventListener('click', (e) => e.stopPropagation());
+    box.querySelector('button').onclick = () => box.remove();
     ui.root.append(box);
   }
 
   // 音量の設定（BGM・効果音）。動かすとすぐ反映し、このブラウザに保存する
   function showVolume(root) {
-    root.querySelector('.st-panel.volume')?.remove();
+    root.querySelectorAll('.st-panel').forEach((x) => x.remove());
     const box = document.createElement('div');
     box.className = 'st-panel volume win';
     const row = (kind, label) => `<label class="st-vol-row"><span>${label}</span>
@@ -126,6 +143,7 @@ export function mountPlayer(el, project, store, { fromScene, onExit } = {}) {
     const list = menu.querySelector('.st-menu-list');
     const openBtn = menu.querySelector('.st-menu-btn');
     const setOpen = (on) => { list.hidden = !on; openBtn.setAttribute('aria-expanded', String(on)); };
+    closeMenu = () => setOpen(false);
     // メニューが開いているときに画面の他の場所を押したら、閉じるだけにする（文章は進めない）
     p.ui.root.addEventListener('click', (e) => {
       if (!menu.isConnected || list.hidden || menu.contains(e.target)) return;
@@ -150,11 +168,10 @@ export function mountPlayer(el, project, store, { fromScene, onExit } = {}) {
       if (act === 'log') showLog(p);
       if (act === 'volume') showVolume(p.ui.root);
       if (act === 'auto') {
-        p.auto = !p.auto;
+        p.setAuto(!p.auto);
         btn.classList.toggle('on', p.auto);
         btn.textContent = p.auto ? 'オート（ON）' : 'オート';
         openBtn.classList.toggle('on', p.auto);
-        if (p.auto && !p.typing) p.advance();
       }
       if (act === 'save') toast(writeSave(project.id, p.snapshot()) ? 'セーブしました' : 'セーブできませんでした');
       if (act === 'load') {
@@ -170,6 +187,7 @@ export function mountPlayer(el, project, store, { fromScene, onExit } = {}) {
   }
 
   function showLog(p) {
+    p.ui.root.querySelectorAll('.st-panel').forEach((x) => x.remove());
     const box = document.createElement('div');
     box.className = 'st-panel log win';
     box.innerHTML = `<div class="st-panel-head">ログ</div>
@@ -183,5 +201,10 @@ export function mountPlayer(el, project, store, { fromScene, onExit } = {}) {
   }
 
   if (fromScene) begin(null); else title();
-  return () => { cleanup(); iconToken++; if (iconLink) iconLink.href = siteIcon; };
+  return () => {
+    cleanup();
+    window.removeEventListener('keydown', panelKeys);
+    iconToken++;
+    if (iconLink) iconLink.href = siteIcon;
+  };
 }

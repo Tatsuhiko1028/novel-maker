@@ -48,6 +48,7 @@ function applyVisual(st, cmd) {
 
 export function buildStage(root) {
   root.classList.add('stage');
+  root.classList.remove('sepia', 'shake'); // 前の再生の色調・揺れを残さない
   root.innerHTML = `
     <div class="st-bg"><div class="st-bg-img a"></div><div class="st-bg-img b"></div></div>
     <div class="st-chars">${POSITIONS.map((p) => `<div class="st-slot" data-pos="${p.id}"></div>`).join('')}</div>
@@ -295,6 +296,7 @@ export class Player {
     root.addEventListener('click', this.clickHandler);
     this.keyHandler = (e) => {
       if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+      if (this.paused()) return;
       if (this.menu?.key(e)) return;
       if (!this.ui.overlay.hidden) return;
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.advance(); }
@@ -302,8 +304,30 @@ export class Player {
     window.addEventListener('keydown', this.keyHandler);
   }
 
+  // ログ・音量などの小窓や、メニューが開いている間は進めない
+  paused() {
+    return !!this.root.querySelector('.st-panel, .st-menu-list:not([hidden])');
+  }
+
+  // オートの切り替え。文章を表示し終えて待っているときは、そこから待ち時間を数え始める
+  setAuto(on) {
+    this.auto = on;
+    if (on) this.armAuto(); else clearTimeout(this.autoTimer);
+  }
+
+  armAuto() {
+    clearTimeout(this.autoTimer);
+    if (!this.auto || !this.autoWait) return;
+    this.autoTimer = setTimeout(() => {
+      if (!this.auto || !this.alive) return;
+      if (this.paused()) { this.autoWait = 500; this.armAuto(); return; }
+      this.advance();
+    }, this.autoWait);
+  }
+
   destroy() {
     this.alive = false;
+    clearTimeout(this.autoTimer);
     this.bgmEl.pause();
     this.stopSe(() => true, 0);
     window.removeEventListener('keydown', this.keyHandler);
@@ -391,8 +415,14 @@ export class Player {
     }
   }
 
+  // セーブ用に、この行の手前の状態を覚えておく（ロードするとこの行から再開する）
+  markResume() {
+    this.resume = JSON.parse(JSON.stringify({ ...this.st, index: this.st.index - 1 }));
+  }
+
   async say(cmd) {
     this.step++;
+    this.markResume();
     const ui = this.ui;
     const face = await faceElement(this.project, this.store, this.st, cmd);
     setSpeaker(ui, this.project, cmd, face);
@@ -400,8 +430,6 @@ export class Player {
     ui.next.hidden = true;
     const body = cmd.body || '';
     this.log.push({ name: ui.name.hidden ? '' : ui.name.textContent, body });
-    this.st.textAt = this.st.index - 1;
-    this.st.textScene = this.st.scene;
     const speed = Number(this.project.settings.textSpeed) || 0;
     ui.text.textContent = '';
     if (speed > 0) {
@@ -421,12 +449,12 @@ export class Player {
       ui.text.textContent = body;
     }
     ui.next.hidden = false;
-    if (this.auto) {
-      await Promise.race([sleep(1200 + body.length * 60), this.waitClick()]);
-      this.clickResolver = null;
-    } else {
-      await this.waitClick();
-    }
+    const clicked = this.waitClick();
+    this.autoWait = 1200 + body.length * 60;
+    this.armAuto();
+    await clicked;
+    this.autoWait = 0;
+    clearTimeout(this.autoTimer);
   }
 
   async showChar(cmd) {
@@ -545,6 +573,7 @@ export class Player {
     const item = this.project.bgm.find((b) => b.id === id);
     if (!item) { this.bgmEl.pause(); this.bgmEl.dataset.id = ''; return; }
     const url = await this.store.assetUrl(item.asset);
+    if (!this.alive) return;
     if (this.bgmEl.dataset.id !== id) {
       this.bgmEl.src = url;
       this.bgmEl.dataset.id = id;
@@ -598,6 +627,7 @@ export class Player {
 
   choose(cmd) {
     this.step++;
+    this.markResume();
     const ui = this.ui;
     ui.next.hidden = true;
     if (cmd.prompt) {
@@ -605,6 +635,7 @@ export class Player {
       ui.name.hidden = true;
       ui.face.hidden = true;
       ui.text.textContent = cmd.prompt;
+      this.log.push({ name: '', body: cmd.prompt });
     }
     const opts = cmd.options.filter((o) => o.text);
     if (!opts.length) return Promise.resolve();
@@ -624,8 +655,7 @@ export class Player {
 
   async finish(label) {
     this.stopOldSe();
-    this.ui.msg.hidden = true;
-    this.ui.name.hidden = true;
+    this.hideMessage();
     this.showOverlay(`<div class="st-end-title">${esc(label)}</div>`, [{ label: 'タイトルへ', act: () => this.opts.onEnd?.() }]);
   }
 
@@ -640,10 +670,9 @@ export class Player {
     this.menu = windowMenu(o.querySelector('.st-cmdwin'), items, (it) => { this.menu = null; it.act(); });
   }
 
-  // セーブ用：今表示しているセリフの行から再開できる状態
+  // セーブ用：今表示している文章（または選択肢）の行から再開できる状態。
+  // その行より後で変わった変数などは含めない（ロード後にもう一度実行されるため）
   snapshot() {
-    const s = JSON.parse(JSON.stringify(this.st));
-    if (typeof s.textAt === 'number') { s.index = s.textAt; s.scene = s.textScene || s.scene; }
-    return s;
+    return JSON.parse(JSON.stringify(this.resume || this.st));
   }
 }
